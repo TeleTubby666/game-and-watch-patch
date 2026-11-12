@@ -134,3 +134,36 @@ void stock_mario_nvram_set(uint32_t id, uint32_t value);
  * more 5 frames apart.
  */
 void stock_mario_clock_tick_sound(uint8_t *nes_ram);
+
+/*******************************************************************************
+ * NES core (shared with Zelda's). See tools/re/mario.syms.
+ ******************************************************************************/
+
+/**
+ * The NES context and the main state struct.
+ */
+#define MARIO_NES ((uint8_t *)0x20001580)
+#define MARIO_G_STATE ((uint8_t *)0x20001034)
+/** g_state+9: 0 while no mode switch or reload is going on. */
+static volatile uint8_t * const g_state_transition = (uint8_t *)0x2000103d;
+/** g_state+0x60: the NES core's work RAM (tables, FDS/PRG RAM at +0x12d40). */
+static uint8_t * volatile * const g_nes_ram = (uint8_t * volatile *)0x20001094;
+/** 0 while no overlay is open and no screen transition runs. */
+static volatile uint8_t * const ui_state = (uint8_t *)0x20010694;
+/** Set by A in game-select if the choice differs from the running mode. */
+static volatile uint8_t * const ui_req_switch_game = (uint8_t *)0x200106a6;
+
+/**
+ * flags: 1 FDS, 4 PRG RAM at $6000. The CHR ROM is read at prg + prg_size
+ * (nes + 0xc4c holds that pointer).
+ */
+void stock_mario_nes_init(uint8_t *nes, uint8_t *ram, uint32_t zero, const uint8_t *prg,
+                          uint32_t prg_size, uint32_t chr_size, uint32_t mapper, uint32_t flags);
+void stock_mario_nes_render_frame(uint8_t *nes);
+void stock_mario_nes_set_input(uint8_t *nes, uint32_t held, uint32_t pressed);
+void stock_mario_smb2_state_save(uint8_t *statebuf, uint8_t *nes, uint8_t *ram);
+void stock_mario_ui_set_transition_pending(uint32_t pending);
+void stock_mario_ui_open_overlay(uint32_t is_game_select);
+/** Labels inside main_loop_tick (see smb3_load_hook). */
+void stock_mario_main_loop_smb2_restore(void);
+void stock_mario_main_loop_game_loaded(void);

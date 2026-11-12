@@ -124,7 +124,7 @@ def main(argv=None):
     bank2_output = args.int_output.with_name(args.int_output.stem + "_bank2.bin")
     if device.bank2:
         bank2_output.write_bytes(device.bank2)
-        print(f"Wrote relocated stock firmware to {bank2_output}")
+        print(f"Wrote the bank 2 image to {bank2_output}")
     elif bank2_output.exists():
         bank2_output.unlink()
     map_output = args.dump_dir / "layout.txt"

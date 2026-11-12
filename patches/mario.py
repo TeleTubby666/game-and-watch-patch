@@ -178,6 +178,15 @@ class MarioGnW(Device, name="mario"):
         )
         group.add_argument("--no-smb2", action="store_true", help="Remove SMB2 rom.")
         group.add_argument(
+            "--smb3",
+            type=Path,
+            default=None,
+            help="Add Super Mario Bros. 3 (your own .nes dump) to the game-select "
+            "menu. It runs on the stock NES emulator, which supports its MMC3 "
+            "mapper, from internal flash: the upper half of bank 1 and all of "
+            "bank 2 (implies --extended; nothing else can use bank 2).",
+        )
+        group.add_argument(
             "--no-mario-song",
             action="store_true",
             help="Remove the mario song easter egg (~540KB of external data, ~2.7KB of internal code).",
@@ -247,6 +256,22 @@ class MarioGnW(Device, name="mario"):
             args.smb1_graphics = list(ips_folder.glob("*.ips"))
             args.smb1_graphics.extend(list(ips_folder.glob("*.IPS")))
 
+        if args.smb3:
+            for option in (
+                "no_smb2",
+                "clock_only",
+                "internal_only",
+                "relocate_stock",
+                "triple_boot",
+                "sd_bootloader",
+                "game_select_dual_boot",
+            ):
+                if getattr(args, option, None):
+                    parser.error(
+                        f"--smb3 can't be combined with --{option.replace('_', '-')}"
+                    )
+            args.extended = True
+
         if args.internal_only:
             args.slim = True
             args.extended = True
@@ -295,6 +320,60 @@ class MarioGnW(Device, name="mario"):
         # Its last tail call (after the pop) draws the SET TIME text.
         self.internal.asm(0xCEA2, b_w("tick_draw"), expect="4:3b91bb65")
 
+    # iNES mapper 4 (MMC3), 256 KB PRG ROM, 128 KB CHR ROM.
+    SMB3_PRG_SIZE = 0x4_0000
+    SMB3_CHR_SIZE = 0x2_0000
+    # The CHR ROM fills the upper half of bank 1 (--extended).
+    SMB3_CHR_OFFSET = 0x2_0000
+
+    def _smb3_rom(self):
+        """``(prg, chr)`` of the --smb3 ROM."""
+        rom = self.args.smb3.read_bytes()
+        if rom[:4] != b"NES\x1a":
+            raise ValueError(f"{self.args.smb3} has no iNES header")
+        prg_size, chr_size = rom[4] * 0x4000, rom[5] * 0x2000
+        mapper = (rom[6] >> 4) | (rom[7] & 0xF0)
+        if (mapper, prg_size, chr_size) != (4, self.SMB3_PRG_SIZE, self.SMB3_CHR_SIZE):
+            raise ValueError(
+                f"{self.args.smb3}: expected mapper 4 with 256 KB PRG and 128 KB CHR "
+                f"ROM, found mapper {mapper} with {prg_size >> 10} KB and "
+                f"{chr_size >> 10} KB"
+            )
+        start = 16 + (512 if rom[6] & 4 else 0)  # header, trainer
+        prg = rom[start : start + prg_size]
+        chr_ = rom[start + prg_size : start + prg_size + chr_size]
+        if len(chr_) != chr_size:
+            raise ValueError(f"{self.args.smb3} is truncated")
+        return prg, chr_
+
+    def _smb3(self):
+        """Super Mario Bros. 3 on the stock NES core (Core/Src/smb3_mario.c).
+
+        The core reads a cartridge's ROM in place, and SMB3's 384 KB fit no
+        free RAM, so it lives uncompressed in internal flash stock never
+        uses: the PRG ROM in bank 2, the CHR ROM in the upper half of bank 1.
+        """
+        prg, chr_ = self._smb3_rom()
+        printi("Add Super Mario Bros. 3: PRG ROM in bank 2, CHR ROM in bank 1.")
+        self.bank2_space.reserve(0, len(prg), self.name, "SMB3 PRG ROM")
+        self.bank2[: len(prg)] = prg
+        chr_offset = self.SMB3_CHR_OFFSET
+        self.int_space.reserve(chr_offset, len(chr_), self.name, "SMB3 CHR ROM")
+        self.internal[chr_offset : chr_offset + len(chr_)] = chr_
+        self._point("SMB3_CHR", self.internal.FLASH_BASE + chr_offset)
+
+        # main_loop_tick, all in mode 0x20 (SMB2's):
+        # leaving the mode: smb2_state_save(statebuf, nes, ram).
+        self.internal.bl(0x6894, "smb3_state_save", expect="4:c670e1ad")
+        # the load: "ldrb r0, [r2, r1]; cbnz r0, <restore>".
+        self.internal.bl(0x6A04, "smb3_load_hook", expect="4:34ba9e90")
+        # GAME: ui_open_overlay(1).
+        self.internal.bl(0x6CF6, "smb3_ui_open_overlay", expect="4:9a5b5989")
+        # per frame: nes_render_frame(nes).
+        self.internal.bl(0x6D88, "smb3_render_frame", expect="4:1ce72231")
+        # per frame: nes_set_input(nes, held, pressed).
+        self.internal.bl(0x6E5A, "smb3_set_input", expect="4:74e0f171")
+
     def patch(self):
         if self.args.relocate_stock:
             from .relocate import Relocation
@@ -309,6 +388,9 @@ class MarioGnW(Device, name="mario"):
 
         printi("Intercept button presses for macros.")
         self.internal.bl(0x6B52, "read_buttons", expect="4:8d256c72")
+
+        if self.args.smb3:
+            self._smb3()
 
         # After a reset (anything but a power-button wake from standby), main
         # powers down and waits for the power button. Boot like that wake
@@ -487,9 +569,9 @@ class MarioGnW(Device, name="mario"):
                     raise BadImageError(
                         "Clock tileset image color is corrupt. Possibly due to some gamma issue."
                     )
-                self.external[
-                    tileset_addr : tileset_addr + tileset_size
-                ] = tilemap_to_bytes(tileset, palette)
+                self.external[tileset_addr : tileset_addr + tileset_size] = (
+                    tilemap_to_bytes(tileset, palette)
+                )
 
         # Dump the iconset
         iconset_addr, iconset_size = 0xAACE4, 0x3F00

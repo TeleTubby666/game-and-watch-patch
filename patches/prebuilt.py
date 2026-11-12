@@ -33,6 +33,7 @@ DEFINES = [
     ("CLOCK_ONLY", "clock"),
     ("ENABLE_SMB1_GRAPHIC_MODS", "smb1"),
     ("GAME_SELECT_DUAL_BOOT", "gsdb"),
+    ("SMB3", "smb3"),
     ("DEBUG", "debug"),
 ]
 # Linked only while some model keeps its sleep images (Zelda: backdrops).
@@ -45,6 +46,7 @@ MATRIX_OPTIONS = [
     ["--clock-only"],
     ["--smb1-graphics", "mod.ips"],
     ["--game-select-dual-boot"],
+    ["--smb3", "smb3.nes"],
     ["--no-sleep-images"],
 ]
 # What a manifest.json records the hashes of: the patcher (what gnwmanager
@@ -96,6 +98,7 @@ def c_config(device, models):
         "CLOCK_ONLY": anyone("clock_only"),
         "ENABLE_SMB1_GRAPHIC_MODS": anyone("smb1_graphics"),
         "GAME_SELECT_DUAL_BOOT": anyone("game_select_dual_boot"),
+        "SMB3": anyone("smb3"),
         "DEBUG": anyone("debug"),
     }
     defines = frozenset(d for d, on in flags.items() if on)

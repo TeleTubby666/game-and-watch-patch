@@ -8,6 +8,7 @@
 #include "stm32h7xx_hal.h"
 #include "LzmaDec.h"
 #include <string.h>
+#include "smb3.h"
 
 #define MSP_ADDRESS 0x08000000
 
@@ -191,6 +192,11 @@ gamepad_t read_buttons() {
 #if ENABLE_SMB1_GRAPHIC_MODS
     if(RUNNING_MARIO()){
         smb1_graphics_buttons(gamepad);
+    }
+#endif
+#if SMB3
+    if(RUNNING_MARIO()){
+        gamepad = smb3_buttons(gamepad);
     }
 #endif
 

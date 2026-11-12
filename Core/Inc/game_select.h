@@ -10,9 +10,9 @@
  * (game_select_mario.c, game_select_zelda.c).
  */
 
-// The custom entries: the amalgam's switch to the other firmware (always),
-// then the dual-boot target (--game-select-dual-boot).
-#if GNW_AMALGAM || GAME_SELECT_DUAL_BOOT
+// The custom entries: SMB3 (--smb3, Mario), the amalgam's switch to the other
+// firmware (always), then the dual-boot target (--game-select-dual-boot).
+#if GNW_AMALGAM || GAME_SELECT_DUAL_BOOT || SMB3
 #define GAME_SELECT_MENU 1
 #endif
 

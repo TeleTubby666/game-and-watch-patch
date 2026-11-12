@@ -78,7 +78,9 @@ METADATA_MAGIC = 0x4  # chosen because no real executable code starts with addre
 class HeaderMetaData:
     """4 bytes of data that can be stored at the hdmi-cec handler in the vector-table (0x01B8)"""
 
-    external_flash_size: int  # Actual size in bytes (will be divided by 4096 for storage)
+    external_flash_size: (
+        int  # Actual size in bytes (will be divided by 4096 for storage)
+    )
 
     # 4 LSb are used for MAGIC
     is_mario: bool  # 1 bit
@@ -618,6 +620,9 @@ class Device:
         then the dual-boot target (--game-select-dual-boot)."""
         prefix = f"{self.name.upper()}_GAME_SELECT"
         icons = []
+        if getattr(self.args, "smb3", None):
+            icon = render_label_icon("SUPER MARIO BROS. 3", width, height, roles)
+            icons.append((f"{prefix}_SMB3_ICON", icon, "game-select SMB3 icon"))
         if self.amalgam:
             icon = render_label_icon(
                 self.args.game_select_switch_label, width, height, roles

@@ -95,7 +95,7 @@ endif
 include $(BUILD_DIR)/config.mk
 GNW_DEVICE_LOWER := $(shell echo "$(GNW_DEVICE)" | tr 'A-Z' 'a-z')
 
-MARIO_SOURCES = Core/Src/game_select_mario.c Core/Src/mario.c
+MARIO_SOURCES = Core/Src/game_select_mario.c Core/Src/mario.c Core/Src/smb3_mario.c
 ZELDA_SOURCES = Core/Src/game_select_zelda.c Core/Src/zelda.c
 
 # --device=amalgam: one image for both firmwares (patches/amalgam.py).
@@ -200,6 +200,13 @@ LDFLAGS = $(MCU) -specs=nano.specs -T$(LDSCRIPT) $(LIBDIR) $(LIBS) -Wl,-Map=$(BU
 		  -Wl,--undefined=tick_sound \
 		  -Wl,--undefined=MARIO_GAME_SELECT_DUAL_BOOT_ICON \
 		  -Wl,--undefined=MARIO_GAME_SELECT_SWITCH_ICON \
+		  -Wl,--undefined=MARIO_GAME_SELECT_SMB3_ICON \
+		  -Wl,--undefined=SMB3_CHR \
+		  -Wl,--undefined=smb3_load_hook \
+		  -Wl,--undefined=smb3_state_save \
+		  -Wl,--undefined=smb3_set_input \
+		  -Wl,--undefined=smb3_render_frame \
+		  -Wl,--undefined=smb3_ui_open_overlay \
 		  -Wl,--undefined=mario_game_select_draw \
 		  -Wl,--undefined=mario_game_select_handle_input \
 		  -Wl,--undefined=mario_game_select_next \
@@ -336,10 +343,15 @@ flash_patched_ext: build/external_flash_patched.bin
 	fi
 .PHONY: flash_patched_ext
 
+# The bank 2 image, if the patch wrote one (--relocate-stock, --smb3).
+BANK2_IMAGE = build/internal_flash_patched_bank2.bin
+FLASH_BANK2 = $$([ -s $(BANK2_IMAGE) ] && echo "-- flash 0x08100000 $(BANK2_IMAGE)")
+
 flash_patched: build/internal_flash_patched.bin build/external_flash_patched.bin $(SD_BOOTLOADER_DEP)
 	$(GNWMANAGER) flash ext build/external_flash_patched.bin \
 		-- flash bank1 build/internal_flash_patched.bin \
 		$(FLASH_SD_BOOTLOADER) \
+		$(FLASH_BANK2) \
 		-- start bank1
 .PHONY: flash_patched
 

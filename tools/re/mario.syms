@@ -579,3 +579,14 @@
 0x900c0218 func rand_lcg_veneer
 0x900c0248 func aeabi_llsr_veneer
 0x900c0250 func aeabi_llsl_veneer
+# --- SMB3 (--smb3): the stock NES core has MMC3 (mapper 4, ext_fn_table_0x900a9ce4 record 4); SMB3 runs as g_gnw_mode 0x20 with its own state (Core/Src/smb3_mario.c)
+0x0800bbd0 func nes_set_input                        # (nes, held, pressed): pad byte = held & 0xcf (A B - - U D L R), plus SELECT (0x20) while UP or DOWN is held, << 24 into nes+0x880 and nes+0x888 (both controllers); pressed & 0xff into nes+0xc27. START is never sent
+0x0800bd08 func nes_state_save_core                  # (dst, nes): 0x55e8 B = nes+0 (0x2940), nes+0x5070 (0x2200), nes+0x9270 (0xaa8)
+0x0800bd36 func nes_state_restore_core               # (nes, -, src): inverse of nes_state_save_core
+0x0800bd78 func smb1_state_save                      # (statebuf g_state+0x68, nes): core + 0x20 B, valid flag at +0x5608
+0x0800bea6 func smb2_state_save                      # (statebuf g_state+0x6c, nes, ram): core + nes+0x7270 (0x2000 CHR RAM) + ram+0x12d40 (0x8000 FDS RAM; PRG RAM of a cartridge is there too), valid flag at +0xf5e8
+0x0800beb8 func smb2_state_restore                   # (nes, ram, statebuf): if valid
+0x0800c6a4 func ui_set_transition_pending            # (flag): the game stays frozen until a button in 0xcf is pressed
+0x08006a68 func main_loop_smb2_restore               # label in main_loop_tick: SMB2 load with a valid state (r2 = statebuf)
+0x08006a7a func main_loop_game_loaded                # label in main_loop_tick: past the SMB1/SMB2 loads
+0x0800b730 func nes_render_frame                     # (nes): nes_ppu_render_a (background) + nes_ppu_render_b (sprites) from the per-line records at nes+0x5070 (0x20 B per line: CHR bank numbers at +8) and the 64 sprites at nes+0x2040 (u32: Y, tile, attributes, X); skipped for mappers 9/10. Runs every frame, also while the game is frozen (overlay open, resume). Not idempotent for 8x16 sprites: render_b moves tile bit 0 (the pattern table) to attribute bit 2 and clears it (0x1a72), so a second pass over the same sprites draws odd tiles from table 0. Stock's games only use 8x8 sprites

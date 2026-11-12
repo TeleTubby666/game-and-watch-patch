@@ -125,6 +125,7 @@ Options go in `PATCH_PARAMS`, e.g. `make PATCH_PARAMS="--device=zelda --no-facto
 | Option | Effect |
 |---|---|
 | `--internal-only` | Use no external flash. Implies `--slim --extended --no-save` (and `--no-smb2` with `--sd-bootloader`). |
+| `--smb3=rom.nes` | Add Super Mario Bros. 3 (your own dump: mapper 4, 256 KB PRG, 128 KB CHR) to the game-select menu, after SMB2. It runs on the stock NES emulator, whose core supports MMC3, and is read in place from internal flash: the CHR ROM in the upper half of bank 1 (implies `--extended`), the PRG ROM in all of bank 2 (`build/internal_flash_patched_bank2.bin`, which `make flash` also writes), so nothing else (retro-go, `--relocate-stock`) can use bank 2. The unit has no START button: while SMB3 runs, TIME is START (the clock is GAME, then TIME). SMB3 keeps its own suspended state beside those of SMB1 and SMB2. Test: `tools/emu/mario_smb3_test.py`. |
 | `--slim` | `--no-mario-song --no-sleep-images --no-factory-test`. |
 | `--clock-only` | `--slim` and `--no-smb2`, and GAME alone launches the dual-boot target. |
 | `--no-mario-song` | Remove the mario song easter egg (~540 KB of external data). |
